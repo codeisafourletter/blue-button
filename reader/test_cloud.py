@@ -21,7 +21,10 @@ class Cloud(unittest.TestCase):
     reload(cloud)
     with patch.object(cloud,'ready',True),patch.dict(os.environ,SETUP_SECRET='x'*48,VA_CLIENT_ID='example'),TestClient(cloud.app,base_url='https://example.org') as c:
         self.assertEqual(c.post('/setup',data={'secret':'wrong'},headers={'Origin':'https://example.org'}).status_code,403)
-        r=c.post('/setup',data={'secret':'x'*48},headers={'Origin':'https://example.org'})
+        self.assertEqual(c.get('/setup').headers['referrer-policy'],'same-origin')
+        self.assertIn('Reopen the setup page',c.post('/setup',data={'secret':'x'*48},headers={'Origin':'null'}).text)
+        self.assertIn('Setup secret did not match',c.post('/setup',data={'secret':'wrong'},headers={'Origin':'https://example.org'}).text)
+        r=c.post('/setup',data={'secret':' '+('x'*48)+' '},headers={'Origin':'https://example.org'})
         self.assertIn('code_challenge_method=S256',r.text)
         self.assertEqual(c.post('/mcp').status_code,503)
         self.assertEqual(c.get('/callback?state=wrong&code=x').status_code,400)
