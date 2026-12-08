@@ -20,7 +20,7 @@ Use Python 3.12 on a trusted machine with encrypted storage. From this directory
     .venv/bin/python bridge.py status
     .venv/bin/python bridge.py search "search term"
 
-On Windows use .venv/Scripts/python.exe. Supply the existing structured archive containing Prescriptions.csv, other CSVs and Originals/BlueButton.txt. Alternatively import the VA Blue Button plain text file for text search. Medication paging for offline data requires Prescriptions.csv. Text PDFs are supported separately. Images and scanned PDFs need separate review. The reader does not interpret imaging pixels. Imports include overlapping excerpts and repeated reports. Counts are segments, not unique diagnoses. Use separate VA_DIR directories for every person. Never import records into a shared account.
+On Windows use .venv/Scripts/python.exe. Supply the existing structured archive containing Prescriptions.csv, other CSVs and Originals/BlueButton.txt. Alternatively import the VA Blue Button plain text file for text search. Medication paging for offline data requires Prescriptions.csv. Text PDFs are supported separately. Images and scanned PDFs need separate review. The reader does not interpret imaging pixels. Live prescriptions use MedicationRequest with referenced Medication lookups where supported. The R4 specification does not list a patient MedicationStatement search. Imports include overlapping excerpts and repeated reports. Counts are segments, not unique diagnoses. Use separate VA_DIR directories for every person. Never import records into a shared account.
 
 For an MCP client supporting stdio, configure command as the absolute path to the virtual environment Python and arguments as the absolute path to bridge.py followed by stdio. This works locally without VA developer credentials. A hosted ChatGPT connection needs an accessible HTTPS endpoint. See https://developers.openai.com/apps-sdk/build/auth/ and check app availability in your workspace.
 
@@ -48,7 +48,7 @@ Set these secrets and settings in Render, never in chat or source control.
 - CHAT_CLIENT_ID matching the registered ChatGPT client
 - MCP_URL set to https://record-reader-c47b91.onrender.com/mcp
 
-Redeploy. Open /setup and authorize a test patient. In ChatGPT web, if supported, add /mcp with OAuth and the static client credentials from the identity provider. Test inventory, search, record and medications. A cloud test sync occurs on callback only. Reauthorize if storage resets. Do not put real records on this test host.
+The first four settings alone enable the VA test. The remaining five enable private MCP. Redeploy. Open /setup, enter SETUP_SECRET from the hosting dashboard, and authorize a fictional VA test patient. In ChatGPT web, if supported, add /mcp with OAuth and the static client credentials from the identity provider. Test inventory, search, record and medications. A cloud test sync occurs on callback only. Reauthorize if storage resets. Do not put real records on this test host.
 
 ## Production boundaries
 
