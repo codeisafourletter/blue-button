@@ -39,15 +39,19 @@ def record(id:str):
     return [r for r in sample if r['id']==id]
 demoapp=demo.streamable_http_app()
 pending={};lock=threading.Lock()
-def page(body,status=200):
-    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Record reader</title><style>body{max-width:650px;margin:8vh auto;padding:20px;font:18px/1.6 system-ui;color:#123041}h1{line-height:1.2}small{color:#08675e}code{overflow-wrap:anywhere}button,input{padding:10px}</style><main>'+body+'</main></html>',status_code=status,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://sandbox-api.va.gov; frame-ancestors 'none'"})
+def page(body,status=200,referrer='no-referrer'):
+    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Record reader</title><style>body{max-width:650px;margin:8vh auto;padding:20px;font:18px/1.6 system-ui;color:#123041}h1{line-height:1.2}small{color:#08675e}code{overflow-wrap:anywhere}button,input{padding:10px}</style><main>'+body+'</main></html>',status_code=status,headers={'Cache-Control':'no-store','Referrer-Policy':referrer,'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://sandbox-api.va.gov; frame-ancestors 'none'"})
 async def home(req):
     return page('<small>READ ONLY &nbsp; / &nbsp; SANDBOX</small><h1>VA record reader</h1><p>This test service contains fictional examples only. Do not submit personal information or production credentials.</p><h2>Try the public MCP demo</h2><code>'+origin+'/demo/mcp</code><p>Ask for the example medication or search for “measurement”.</p><h2>Private sandbox</h2><p>'+('Configured. Owner authentication required.' if configured else ('VA test sign-in is ready. Private MCP still needs OAuth.' if ready else 'Waiting for sandbox settings.'))+'</p><p>VA application callback</p><code>'+origin+'/callback</code><p>Authenticated MCP endpoint</p><code>'+origin+'/mcp</code><p><a href="/setup">Owner setup</a> · <a href="https://developer.va.gov/explore/api/patient-health">VA developer portal</a></p>')
 async def health(req):return JSONResponse(dict(status='ok',mode='sandbox',demo='synthetic',va_setup_ready=ready,private_configured=configured))
 async def setup(req):
     if not ready:return page('<h1>Setup locked</h1><p>Add sandbox and OAuth settings in the hosting dashboard first.</p>',503)
-    if req.method=='GET':return page('<h1>Connect a VA test patient</h1><form method="post"><label>Setup secret <input name="secret" type="password" required></label><button>Authorize sandbox</button></form>')
-    if req.headers.get('origin')!=origin or not secrets.compare_digest(parse_qs((await req.body()).decode()).get('secret',[''])[0].encode(),env['SETUP_SECRET'].encode()):return page('Denied',403)
+    if req.method=='GET':return page('<h1>Connect a VA test patient</h1><form method="post"><label>Setup secret <input name="secret" type="password" required></label><button>Authorize sandbox</button></form>',referrer='same-origin')
+    if req.headers.get('origin')!=origin:
+        return page('<h1>Reopen the setup page</h1><p>The browser did not send the expected site address. Open the setup page directly in Chrome or Safari and reload before continuing.</p>',403)
+    secret=parse_qs((await req.body()).decode()).get('secret',[''])[0].strip()
+    if not secrets.compare_digest(secret.encode(),env['SETUP_SECRET'].encode()):
+        return page('<h1>Setup secret did not match</h1><p>Copy the value of SETUP_SECRET from this service in Render. Keep it private. The VA client secret is a different credential.</p>',403)
     state=secrets.token_urlsafe(32);cookie=secrets.token_urlsafe(32);v=secrets.token_urlsafe(64)
     pending.clear();pending[state]=(cookie,v,time.time()+600)
     scope='openid profile offline_access launch/patient '+' '.join('patient/'+s+'.read' for s in b.types+['Binary','Patient','Medication'])
