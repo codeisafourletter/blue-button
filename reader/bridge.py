@@ -15,7 +15,7 @@ mode=env.get('VA_ENV','sandbox')
 host={'sandbox':'https://sandbox-api.va.gov','production':'https://api.va.gov'}[mode]
 auth=host+'/oauth2/health/v1/'
 base=host+'/services/fhir/v0/r4/'
-types='AllergyIntolerance Appointment Condition DiagnosticReport DocumentReference Encounter Immunization MedicationRequest MedicationStatement Observation Procedure'.split()
+types='AllergyIntolerance Appointment Condition DiagnosticReport DocumentReference Encounter Immunization MedicationRequest Observation Procedure'.split()
 key=root/'key'
 def init():
     with key.open('xb') as f: f.write(Fernet.generate_key())
@@ -84,7 +84,7 @@ def login():
     redirect=env.get('VA_REDIRECT','http://127.0.0.1:8765/callback')
     if redirect!='http://127.0.0.1:8765/callback' and not (redirect.startswith('https://') and redirect.endswith('/callback')):raise ValueError()
     state=secrets.token_urlsafe(32);v=secrets.token_urlsafe(64);codes=[]
-    scope='openid profile offline_access launch/patient '+' '.join('patient/'+s+'.read' for s in types+['Binary','Patient'])
+    scope='openid profile offline_access launch/patient '+' '.join('patient/'+s+'.read' for s in types+['Binary','Patient','Medication'])
     url=auth+'authorization?'+urlencode(dict(client_id=env['VA_CLIENT_ID'],redirect_uri=redirect,response_type='code',scope=scope,state=state,code_challenge_method='S256',code_challenge=b64(hashlib.sha256(v.encode()).digest())))
     class Callback(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
@@ -136,6 +136,16 @@ def fetch(kind,pid):
             sub=(r.get('subject') or r.get('patient') or {}).get('reference','')
             if sub and sub.rstrip('/').split('/')[-1]!=pid:raise ValueError()
             extra=[]
+            if kind=='MedicationRequest':
+                ref=r.get('medicationReference',{}).get('reference','')
+                if ref and not ref.startswith('#'):
+                    try:
+                        target=safe(ref)
+                        if not re.fullmatch(re.escape(base)+r'Medication/[A-Za-z0-9._:-]+',target):raise ValueError()
+                        med=get(target)
+                        if med.get('resourceType')!='Medication':raise ValueError()
+                        extra.append(json.dumps(med.get('code',{})))
+                    except Exception:miss+=1
             for item in r.get('content',[]) if kind=='DocumentReference' else []:
                 a=item.get('attachment',{})
                 try:extra.append(attachment(a))
