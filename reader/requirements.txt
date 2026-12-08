@@ -1,0 +1,6 @@
+mcp==1.29.0
+cryptography==50.0.0
+httpx==0.28.1
+PyJWT[crypto]==2.13.0
+pypdf==6.21.4
+uvicorn==0.52.1
